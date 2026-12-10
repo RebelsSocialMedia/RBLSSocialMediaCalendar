@@ -142,6 +142,14 @@
   .vaca-day{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
   .vaca-tag{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:rgba(255,15,38,.14);color:#ff6b7f;text-transform:uppercase;letter-spacing:.3px}
   .vaca-list{display:flex;flex-direction:column;gap:7px;margin-top:4px;max-height:180px;overflow-y:auto}
+  .search-results{display:flex;flex-direction:column;gap:7px;margin-top:14px;max-height:50vh;overflow-y:auto}
+  .sr-item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:9px;padding:9px 12px;cursor:pointer;transition:.14s}
+  .sr-item:hover{border-color:var(--accent);background:var(--panel-2)}
+  .sr-date{font-family:'Chakra Petch';font-weight:600;font-size:12px;color:var(--muted);min-width:78px;white-space:nowrap}
+  .sr-title{font-size:14px;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sr-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;text-transform:uppercase;white-space:nowrap}
+  .sr-empty{color:var(--muted);font-size:13px;text-align:center;padding:24px}
+  .sr-count{font-size:12px;color:var(--muted);margin-top:10px;letter-spacing:.5px}
   .vaca-item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
   .vaca-item .vnm{font-weight:600;font-size:14px;flex:1}
   .vaca-item .vrange{font-size:12px;color:var(--muted)}
@@ -290,6 +298,7 @@
         <span class="month-label" id="monthLabel">—</span>
         <button class="nav-btn" id="nextBtn">›</button>
       </div>
+      <button class="btn" id="searchBtn">🔍 Buscar</button>
       <button class="btn" id="vacaBtn">🏖️ Vacaciones</button>
       <button class="btn" id="ideasBtn">💡 Ideas <span id="ideasCount" class="ideas-count">0</span></button>
       <button class="btn btn-primary" id="newBtn">+ Nuevo Post</button>
@@ -368,6 +377,23 @@
         <label>Vacaciones registradas</label>
         <div class="vaca-list" id="vacaList"></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BUSCADOR -->
+<div class="overlay" id="searchOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>🔍 Buscar contenido</h2>
+      <button class="close-x" id="searchClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <label>Palabra en el título</label>
+        <input type="text" id="searchInput" placeholder="Ej: Gameday, Tavares, Reels…" autocomplete="off">
+      </div>
+      <div class="search-results" id="searchResults"></div>
     </div>
   </div>
 </div>
@@ -1097,6 +1123,41 @@ function attachEvents(){
   document.getElementById("vacaList").addEventListener("click",async e=>{
     const btn=e.target.closest(".vdel");
     if(btn){ await deletePost(isNaN(btn.dataset.id)?btn.dataset.id:Number(btn.dataset.id)); renderVacaList(); }
+  });
+
+  // ---- BUSCADOR ----
+  const searchOv=document.getElementById("searchOverlay");
+  const searchInput=document.getElementById("searchInput");
+  function renderSearch(){
+    const q=searchInput.value.trim().toLowerCase();
+    const box=document.getElementById("searchResults");
+    if(!q){ box.innerHTML=`<div class="sr-empty">Escribe una palabra para buscar en los títulos</div>`; return; }
+    const hits=posts
+      .filter(p=>!isVaca(p) && (p.title||"").toLowerCase().includes(q))
+      .sort((a,b)=>(b.date||"").localeCompare(a.date||"")); // nuevo → antiguo
+    if(!hits.length){ box.innerHTML=`<div class="sr-empty">Sin resultados para “${esc(q)}”</div>`; return; }
+    const fmt=s=>{ if(!s) return "Sin fecha"; const d=new Date(s+"T00:00:00"); return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`; };
+    box.innerHTML=`<div class="sr-count">${hits.length} resultado${hits.length>1?"s":""}</div>`+
+      hits.map(p=>`<div class="sr-item" data-id="${p.id}" style="border-left-color:${STATUS_COLOR[p.status]||'var(--accent)'}">
+        <span class="sr-date">${fmt(p.date)}</span>
+        <span class="sr-title">${esc(p.title)}</span>
+        <span class="sr-badge" style="background:${STATUS_COLOR[p.status]||'#7b5cff'};color:#0a0a0f">${p.status||"idea"}</span>
+      </div>`).join("");
+  }
+  document.getElementById("searchBtn").onclick=()=>{
+    searchOv.classList.add("show");
+    renderSearch();
+    setTimeout(()=>searchInput.focus(),50);
+  };
+  document.getElementById("searchClose").onclick=()=>searchOv.classList.remove("show");
+  searchOv.onclick=e=>{ if(e.target.id==="searchOverlay") searchOv.classList.remove("show"); };
+  searchInput.addEventListener("input",renderSearch);
+  document.getElementById("searchResults").addEventListener("click",e=>{
+    const item=e.target.closest(".sr-item");
+    if(item){
+      const p=posts.find(x=>String(x.id)===String(item.dataset.id));
+      if(p){ searchOv.classList.remove("show"); openModal(p); }
+    }
   });
 }
 
